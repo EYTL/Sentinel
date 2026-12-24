@@ -1,19 +1,26 @@
 # What Sentinel watches. Change these values as you build.
+#
+# ${NAME:-default} means: use the environment variable NAME if it is set, otherwise the default.
+# On a laptop nothing is set, so the defaults below are used. docker-compose.yml (and later EC2)
+# sets the variables, so the same image works everywhere. See .env.example for the full list.
 
-interval_seconds: 10        # how often to run the checks
-failure_threshold: 3        # consecutive failures before recovering
-cooldown_seconds: 60        # wait after a restart before trying again
-incident_log: incidents.log
+interval_seconds: ${SENTINEL_INTERVAL_SECONDS:-10}          # how often to run the checks
+failure_threshold: ${SENTINEL_FAILURE_THRESHOLD:-3}         # consecutive failures before recovering
+cooldown_seconds: ${SENTINEL_COOLDOWN_SECONDS:-60}          # wait after a restart before trying again
+incident_log: ${SENTINEL_INCIDENT_LOG:-incidents.log}       # one JSON line per finished outage
+alert_log: ${SENTINEL_ALERT_LOG:-alerts.log}                # every alert, Telegram or not
 
 services:
   - name: demo-service
     type: http
-    url: http://localhost:5000/health
-    container: demo-service     # Docker container to restart if it fails
+    # On a laptop: localhost. In Compose: http://demo-service:5000/health (the service's name on
+    # the Compose network), because inside a container "localhost" is that container itself.
+    url: ${DEMO_SERVICE_URL:-http://localhost:5000/health}
+    container: ${DEMO_SERVICE_CONTAINER:-demo-service}      # Docker container to restart if it fails
     timeout_seconds: 3
 
   # Later: add EMS or the cost optimizer here.
   # - name: ems
   #   type: http
-  #   url: http://localhost:8010/login/
+  #   url: ${EMS_URL:-http://localhost:8010/login/}
   #   container: ems

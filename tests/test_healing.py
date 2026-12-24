@@ -77,7 +77,7 @@ def test_closing_when_nothing_is_open_does_nothing(tmp_path):
 
 def test_threshold_then_restart_then_recover(tmp_path, monkeypatch):
     alerts, restarts = [], []
-    monkeypatch.setattr(notify, "send_alert", lambda message: alerts.append(message))
+    monkeypatch.setattr(notify, "send_alert", lambda message, log_path=None: alerts.append(message))
     monkeypatch.setattr(recover, "restart_container", lambda name: restarts.append(name) or True)
 
     service = {"name": "demo", "container": "demo-service"}

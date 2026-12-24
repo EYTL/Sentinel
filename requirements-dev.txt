@@ -1,0 +1,4 @@
+# What you need to develop and test Sentinel: the runtime packages plus the test tools.
+-r requirements.txt
+pytest
+ruff==0.16.9

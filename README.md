@@ -29,16 +29,37 @@ Linux, Python, Docker, Git, tests (pytest), CI (GitHub Actions) and AWS (EC2).
 ## Run the tests
 
 ```
-pip install -r requirements.txt ruff
+pip install -r requirements-dev.txt
 ruff check .
 pytest -q
 ```
 
-CI runs the same lint and tests, plus a Docker build of `demo_service`, on every pull request
-(see `.github/workflows/ci.yml`).
+CI runs the same lint and tests on every pull request, builds both Docker images, and runs
+`scripts/smoke_test.sh`: it stops `demo-service` on purpose and passes only if Sentinel brings it
+back (see `.github/workflows/ci.yml`).
 
 ## Run it
-TODO (fill in once it works): how to install, configure and start Sentinel.
+
+With Docker Compose (Sentinel and the demo service, each in its own container):
+
+```
+cp .env.example .env              # optional: add your Telegram token and chat id
+docker compose up -d --build
+docker compose logs -f sentinel   # UP / DOWN lines, plus one heartbeat line per round
+docker stop demo-service          # break it: Sentinel restarts it within about 30 seconds
+docker compose exec sentinel cat /data/incidents.log
+docker compose down
+```
+
+Without Docker for Sentinel itself (demo-service still in Docker):
+
+```
+pip install -r requirements.txt
+python -m sentinel.main
+```
+
+Settings live in `config.yaml`, and each one can be overridden by an environment variable
+(`${NAME:-default}`), so the same image runs on a laptop and on EC2. `.env.example` lists them all.
 
 ## What I learned
 TODO (fill in at the end).
