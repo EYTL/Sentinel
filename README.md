@@ -18,7 +18,7 @@ outage as an incident with its duration, and sends an alert. Then it watches the
 - **Alerts:** every alert goes to a log file, and to Telegram too if you give it a bot token.
 - **Reports on itself:** a heartbeat line after every round, so "Sentinel is quiet" can be told apart
   from "Sentinel is dead". If Sentinel crashes, Docker starts it again.
-- **Tested:** 33 unit tests, plus a CI smoke test that breaks the demo service on purpose and fails
+- **Tested:** 36 unit tests, plus a CI smoke test that breaks the demo service on purpose and fails
   unless Sentinel brings it back.
 
 ## Architecture
@@ -266,10 +266,12 @@ Sentinel/
 ├── demo_service/
 │   ├── app.py           Flask app with /health, /break and /fix
 │   └── Dockerfile
-├── tests/               33 pytest tests, no network or Docker needed
+├── tests/               36 pytest tests, no network or Docker needed
 ├── scripts/
 │   └── smoke_test.sh    the self-healing test that CI runs
-├── docs/demo.gif        the demo at the top of this page
+├── docs/
+│   ├── demo.gif         the demo at the top of this page
+│   └── DESIGN.md        design decisions and known limits, with proof
 ├── .github/workflows/
 │   └── ci.yml           lint, tests, image builds and the smoke test
 ├── config.yaml          what to watch and how, with environment overrides
@@ -294,18 +296,24 @@ Sentinel/
   restricted proxy in front of the socket, or run Sentinel directly on the host.
 - **What can't it fix?** Anything a restart doesn't cure: bad code or config that fails again at
   once, a database that is down, a full disk, or the host itself going down. For those, the cooldown
-  stops the restart loop and the alert brings in a human.
+  stops the restart loop and the alert brings in a human. Sentinel also has gaps of its own, like
+  no second alert when restarts aren't helping.
+
+[docs/DESIGN.md](docs/DESIGN.md) goes deeper: the reasoning behind each choice, a real run against a
+service that a restart can't fix, and every known limit with the test that proves it.
 
 ## Roadmap
 
 - [x] Detect: HTTP checks with UP and DOWN lines
 - [x] Heal: failure counter, restart with cooldown, incident log, alerts
-- [x] Prove: 33 tests, CI with lint, image builds and a self-healing smoke test
+- [x] Prove: 36 tests, CI with lint, image builds and a self-healing smoke test
 - [x] Package: Docker image, Docker Compose, settings from the environment, heartbeat
 - [ ] **Deploy to AWS (next):** an EC2 instance built with Terraform, Sentinel's logs and heartbeat in
       CloudWatch, an alarm when the heartbeat stops, and a clean `terraform destroy`
 - [ ] More check types: a TCP port, and "is this container running"
-- [ ] An alert when a restart itself fails, not only when a service goes down
+- [ ] An alert when a restart itself fails or doesn't help, not only when a service goes down
+- [ ] Keep open incidents on disk, so an outage isn't lost if Sentinel restarts in the middle of it
+- [ ] Restarts in the background, so one slow restart doesn't pause every other check
 
 ## Troubleshooting
 
