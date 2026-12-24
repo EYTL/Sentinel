@@ -1,0 +1,50 @@
+# docker-compose.aws.yml: the same two containers as docker-compose.yml, as they run on EC2.
+#
+# Differences from the laptop file:
+#   - images come from ECR, tagged with a git commit SHA, instead of being built on the box
+#   - container output goes to CloudWatch Logs (awslogs driver), log group /sentinel/app
+#   - Sentinel's data folder is /opt/sentinel/data on the host, so the CloudWatch agent can read
+#     incidents.log
+#
+# deploy.sh writes /opt/sentinel/.env with ECR_REGISTRY, IMAGE_TAG, AWS_REGION and the Telegram
+# values from Parameter Store, and runs:  docker compose -p sentinel -f docker-compose.aws.yml up -d
+
+services:
+  demo-service:
+    image: ${ECR_REGISTRY:?set by deploy.sh}/demo-service:${IMAGE_TAG:?set by deploy.sh}
+    container_name: demo-service
+    ports:
+      - "5000:5000"            # the security group lets only your IP reach this
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?set by deploy.sh}
+        awslogs-group: ${LOG_GROUP:-/sentinel/app}
+        awslogs-create-group: "false"   # Terraform owns the log group (7-day retention)
+        awslogs-stream: demo-service
+    # No restart policy, same as on the laptop: bringing it back is Sentinel's job.
+
+  sentinel:
+    image: ${ECR_REGISTRY}/sentinel:${IMAGE_TAG}
+    container_name: sentinel
+    depends_on:
+      - demo-service
+    environment:
+      DEMO_SERVICE_URL: http://demo-service:5000/health
+      DEMO_SERVICE_CONTAINER: demo-service
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SENTINEL_INTERVAL_SECONDS: ${SENTINEL_INTERVAL_SECONDS:-10}
+      SENTINEL_FAILURE_THRESHOLD: ${SENTINEL_FAILURE_THRESHOLD:-3}
+      SENTINEL_COOLDOWN_SECONDS: ${SENTINEL_COOLDOWN_SECONDS:-60}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/sentinel/data:/data
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: ${LOG_GROUP:-/sentinel/app}
+        awslogs-create-group: "false"
+        awslogs-stream: sentinel
+    restart: unless-stopped

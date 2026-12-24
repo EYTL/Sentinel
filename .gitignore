@@ -9,3 +9,16 @@ __pycache__/
 incidents.log
 *.log
 .DS_Store
+
+# Terraform: local working files, state and your own values never go to git.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+terraform.tfvars
+*.auto.tfvars
+backend.hcl
+!*.example

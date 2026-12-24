@@ -1,0 +1,57 @@
+#!/bin/bash
+# user_data: runs ONCE, as root, on the instance's first boot. Output goes to
+# /var/log/cloud-init-output.log (read it from a Session Manager shell if something is missing).
+#
+# It installs Docker, the Compose plugin and the CloudWatch agent, and prepares /opt/sentinel.
+# It does NOT start Sentinel: the deploy pipeline (or you, on Floor 4) does that with deploy.sh.
+set -euxo pipefail
+
+# 1. Docker, from Amazon Linux's own repository. Start it now and on every boot.
+dnf install -y docker amazon-cloudwatch-agent
+systemctl enable --now docker
+
+# 2. The Compose plugin (`docker compose ...`). Not packaged for Amazon Linux 2023, so it comes
+#    from Docker's GitHub release, pinned to one version and checked against its published SHA-256.
+mkdir -p /usr/local/lib/docker/cli-plugins
+cd /tmp
+curl -fsSLo docker-compose "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-${compose_arch}"
+curl -fsSLo docker-compose.sha256 "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-${compose_arch}.sha256"
+echo "$(cut -d' ' -f1 docker-compose.sha256)  docker-compose" | sha256sum -c -
+install -m 0755 docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+docker compose version
+
+# 3. The app folder. data/ is where Sentinel writes incidents.log and alerts.log
+#    (docker-compose.aws.yml mounts it into the Sentinel container as /data).
+mkdir -p /opt/sentinel/data
+chmod 700 /opt/sentinel
+
+# 4. The CloudWatch agent ships incidents.log (one JSON line per finished outage) to the log group.
+#    Container output (UP/DOWN lines, heartbeats, alerts) goes there through Docker's awslogs
+#    driver instead, set in docker-compose.aws.yml.
+cat > /opt/aws/amazon-cloudwatch-agent/etc/sentinel-agent.json <<'AGENT'
+{
+  "agent": { "run_as_user": "root" },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/opt/sentinel/data/incidents.log",
+            "log_group_name": "${log_group}",
+            "log_stream_name": "incidents",
+            "retention_in_days": -1
+          }
+        ]
+      }
+    }
+  }
+}
+AGENT
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config -m ec2 -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/sentinel-agent.json
+
+# 5. The SSM agent comes pre-installed on Amazon Linux 2023; make sure it runs.
+systemctl enable --now amazon-ssm-agent
+
+echo "Sentinel host ready in ${region}." > /opt/sentinel/HOST_READY

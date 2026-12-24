@@ -13,3 +13,6 @@ __pycache__
 *.log
 tests
 demo_service
+# Terraform and deploy files are not part of the Sentinel image.
+infra
+deploy

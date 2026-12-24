@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and put your real values in that copy.
+# Find your IP with: curl -s https://checkip.amazonaws.com   then add /32.
+my_ip_cidr  = "203.0.113.7/32"
+alert_email = "you@example.com"
+
+# instance_type = "t3.micro"   # or t2.micro: whichever the EC2 console marks Free tier eligible
+
+# Turn on one floor at a time.
+enable_compute  = false # Floor 3
+enable_pipeline = false # Floor 5
+enable_alarms   = false # Floor 6
