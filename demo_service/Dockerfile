@@ -22,5 +22,9 @@ COPY app.py .
 # 5. Document the port the app listens on.
 EXPOSE 5000
 
-# 6. Start the app. Exec form (a list) makes Python PID 1, so `docker stop` reaches it directly.
+# 6. Python running as PID 1 ignores SIGTERM, so `docker stop` would wait 10 seconds and then
+#    kill it. SIGINT is Ctrl+C, which Python always handles, so the app stops at once.
+STOPSIGNAL SIGINT
+
+# 7. Start the app. Exec form (a list) makes Python itself PID 1, so the stop signal reaches it.
 CMD ["python", "app.py"]
