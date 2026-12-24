@@ -87,7 +87,7 @@ def handle_result(service, result, config, state):
     if count == 1:
         state["first_failure"][name] = datetime.now()
 
-    if count < threshold:
+    if count <= threshold:
         return actions  # one or two blips: keep watching, don't panic yet
 
     # From here on the service has failed `threshold` checks in a row.
