@@ -1,26 +1,40 @@
-"""demo_service/app.py: a tiny web app that Sentinel will watch, and that you can break on purpose.
+"""demo_service/app.py: a tiny web app that Sentinel watches, and that you can break on purpose.
 
-PHASE 1.
-
-WHAT TO BUILD (Flask; 15 lines or fewer is plenty)
-- GET /health  -> answers "OK" with status 200, while the service is "healthy".
-- GET /break   -> flips an internal switch so /health starts answering with status 500.
-- GET /fix     -> flips it back (optional; Sentinel's restart should also fix it).
-- Run it on port 5000, listening on all interfaces (host "0.0.0.0") so Docker can expose it.
-
-WHY IT EXISTS
-Sentinel needs something to watch. This lets you cause a failure whenever you like,
-which is perfect for testing and for your demo GIF.
-
-IDEA FOR A REAL CRASH
-Also add a /crash route that stops the whole process (look up `os._exit`).
-Docker then shows the container as exited, and Sentinel has to restart it.
-
-HOW YOU KNOW IT WORKS (your proof)
-- Open http://localhost:5000/health in a browser: OK.
-- Open /break, then /health: now it fails.
-
-LEARN FIRST: the Flask "Quickstart" page (routes and returning a status code).
+Routes
+- GET /health -> "OK" with status 200 while healthy, "BROKEN" with status 500 after /break.
+- GET /break  -> makes /health start failing.
+- GET /fix    -> makes /health healthy again (a container restart also fixes it).
 """
 
-# TODO: write your code below this line.
+from flask import Flask
+
+app = Flask(__name__)
+
+# One switch for the whole app. It lives in memory, so a restart resets it to True.
+healthy = True
+
+
+@app.route("/health")
+def health():
+    if healthy:
+        return "OK", 200
+    return "BROKEN", 500
+
+
+@app.route("/break")
+def break_service():
+    global healthy  # change the module-level switch, not a new local variable
+    healthy = False
+    return "demo-service is now broken. /health will answer 500.", 200
+
+
+@app.route("/fix")
+def fix_service():
+    global healthy
+    healthy = True
+    return "demo-service is healthy again.", 200
+
+
+if __name__ == "__main__":
+    # 0.0.0.0 = listen on every network interface, so Docker can forward port 5000 to it.
+    app.run(host="0.0.0.0", port=5000)
