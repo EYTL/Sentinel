@@ -56,6 +56,8 @@ module "github_oidc" {
 
   name                 = local.name
   github_repo          = var.github_repo
+  github_owner_id      = var.github_owner_id
+  github_repo_id       = var.github_repo_id
   create_oidc_provider = var.create_oidc_provider
   ecr_repository_arns  = module.registry[0].repository_arns
 }

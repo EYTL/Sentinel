@@ -42,6 +42,20 @@ variable "github_repo" {
   default     = "EYTL/Sentinel"
 }
 
+# Public numbers, not secrets. Look them up with:
+#   curl -s https://api.github.com/repos/EYTL/Sentinel   ("id", and "id" under "owner")
+variable "github_owner_id" {
+  description = "Numeric GitHub id of the repository's owner."
+  type        = string
+  default     = "93630370"
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub id of the repository."
+  type        = string
+  default     = "1474173722"
+}
+
 variable "create_oidc_provider" {
   description = "Set to false if your AWS account already has a GitHub OIDC provider."
   type        = bool
