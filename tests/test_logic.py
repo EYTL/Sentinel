@@ -28,7 +28,7 @@ def fakes(monkeypatch):
     """Swap out alerts and Docker so tests never message anyone or touch a container."""
     calls = {"alerts": [], "restarts": []}
 
-    def fake_alert(message):
+    def fake_alert(message, log_path=None):
         calls["alerts"].append(message)
 
     def fake_restart(container):

@@ -8,6 +8,7 @@ An incident is "service X was down from time A to time B".
 
 import json
 from datetime import datetime
+from pathlib import Path
 
 # service name -> datetime the outage started. Only services that are down right now are in here.
 open_incidents = {}
@@ -45,6 +46,8 @@ def close_incident(service_name, log_path, ended=None):
         "ended": ended.isoformat(timespec="seconds"),
         "duration_seconds": round((ended - started).total_seconds()),
     }
+    # The folder may not exist yet, e.g. /data in a fresh container volume.
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     # "a" = append: every incident adds a line, nothing older is ever overwritten.
     with open(log_path, "a", encoding="utf-8") as file:
         file.write(json.dumps(record) + "\n")

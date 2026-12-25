@@ -66,6 +66,7 @@ def send_alert(message, log_path="alerts.log"):
 
     line = f"{datetime.now():%Y-%m-%d %H:%M:%S}  ALERT [{channel}]  {message}"
     print(line, flush=True)
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "a", encoding="utf-8") as file:
         file.write(line + "\n")
     return channel

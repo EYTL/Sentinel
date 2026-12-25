@@ -1,0 +1,47 @@
+# docker-compose.yml: start the demo service AND Sentinel with one command.
+#
+#   docker compose up -d --build      start both (build the images first)
+#   docker compose logs -f sentinel   watch Sentinel's UP / DOWN / heartbeat lines
+#   docker stop demo-service          break it on purpose: Sentinel restarts it within ~30s
+#   docker compose down               stop and remove both (the log volume is kept)
+#
+# Compose puts both containers on one private network, where each one can reach the other
+# by its service name. That's why Sentinel checks http://demo-service:5000, not localhost.
+
+services:
+  demo-service:
+    build: ./demo_service
+    # A fixed name, because Sentinel runs `docker restart demo-service`.
+    # Without it, Compose would call it something like sentinel-demo-service-1.
+    container_name: demo-service
+    ports:
+      - "5000:5000"            # so you can still open http://localhost:5000/health from your laptop
+    # No restart: policy on purpose. Bringing it back is Sentinel's job, not Docker's.
+
+  sentinel:
+    build: .
+    container_name: sentinel
+    depends_on:
+      - demo-service
+    environment:
+      DEMO_SERVICE_URL: http://demo-service:5000/health
+      DEMO_SERVICE_CONTAINER: demo-service
+      # Compose fills these in from your .env file (or your shell). Empty means log-only alerts.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # Optional tuning, same names as in config.yaml. Unset means config.yaml's default.
+      SENTINEL_INTERVAL_SECONDS: ${SENTINEL_INTERVAL_SECONDS:-10}
+      SENTINEL_FAILURE_THRESHOLD: ${SENTINEL_FAILURE_THRESHOLD:-3}
+      SENTINEL_COOLDOWN_SECONDS: ${SENTINEL_COOLDOWN_SECONDS:-60}
+    volumes:
+      # The Docker socket: this is how the `docker` command inside Sentinel talks to the
+      # host's Docker and restarts demo-service. Powerful and risky: whoever controls this
+      # container controls every container on the host. See the walkthrough Doc.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Incident and alert logs, kept across restarts.
+      - sentinel-data:/data
+    # Who watches the watcher? Docker does: if Sentinel itself crashes, Docker starts it again.
+    restart: unless-stopped
+
+volumes:
+  sentinel-data:

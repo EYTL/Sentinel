@@ -1,0 +1,15 @@
+# Files Docker never copies into the Sentinel image.
+# .env holds the Telegram token: it must never end up inside an image layer.
+.env
+.env.*
+!.env.example
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+*.log
+tests
+demo_service
