@@ -1,0 +1,7 @@
+# Lint settings for ruff, which CI runs on every push.
+# E = style errors, F = real mistakes (unused imports, undefined names).
+# Kept small on purpose, so a red lint run always means something worth fixing.
+line-length = 120
+
+[lint]
+select = ["E", "F"]

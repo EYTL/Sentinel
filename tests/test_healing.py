@@ -6,20 +6,11 @@ No Docker and no waiting: time is passed in by hand, and restarts and alerts are
 import json
 from datetime import datetime, timedelta
 
-import pytest
-
 from sentinel import incidents, main, notify, recover
 from sentinel.checks import CheckResult
 
 
-@pytest.fixture(autouse=True)
-def clean_memory():
-    """Each test starts with no open incidents and no past restarts."""
-    incidents.open_incidents.clear()
-    recover.last_restart.clear()
-    yield
-    incidents.open_incidents.clear()
-    recover.last_restart.clear()
+# The clean_memory fixture that resets open incidents and past restarts lives in conftest.py.
 
 
 # ---- failure counter ----
@@ -36,7 +27,10 @@ def test_failure_counter_climbs_and_resets():
 
 def test_cooldown_refuses_a_second_restart_too_soon():
     calls = []
-    fake_restart = lambda name: calls.append(name) or True
+
+    def fake_restart(name):
+        calls.append(name)
+        return True
 
     assert recover.try_restart("demo", 60, now=1000, restart=fake_restart) == "restarted"
     assert recover.try_restart("demo", 60, now=1030, restart=fake_restart) == "cooldown"
