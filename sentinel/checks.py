@@ -1,26 +1,34 @@
-"""checks.py: ask a service "are you alive?" and report the answer.
+"""checks.py: ask a service "are you alive?" and report the answer."""
 
-PHASE 1. Build this first.
+import time
+from dataclasses import dataclass
 
-WHAT TO BUILD
-1. A small result type that carries one check's outcome. Look up `dataclasses`.
-   Fields: name, ok (True/False), latency_ms, detail (a short message, e.g. "HTTP 200" or "timeout").
+import requests
 
-2. A function:  check_http(name, url, timeout) -> the result type
-   - Send a GET request to `url` (the `requests` library).
-   - Measure how long it took.
-   - ok is True only if the status code is 200.
-   - It must NEVER crash when the service is down. A dead service is a normal answer
-     ("ok=False, detail=connection refused"), not an exception. Look up try/except
-     and requests.exceptions.
 
-HOW YOU KNOW IT WORKS (your proof)
-- Point it at a URL that works (e.g. https://example.com): ok=True and a latency.
-- Point it at http://localhost:1 (nothing there): ok=False, no crash.
+@dataclass
+class CheckResult:
+    """The outcome of one check."""
 
-LEARN FIRST (15 minutes)
-- Boot.dev Python lessons on functions, dictionaries and exceptions.
-- requests docs: "Quickstart" and "Timeouts".
-"""
+    name: str          # which service, e.g. "demo-service"
+    ok: bool           # True only if the service answered HTTP 200
+    latency_ms: float  # how long the check took, in milliseconds
+    detail: str        # short reason, e.g. "HTTP 200", "HTTP 500", "timeout"
 
-# TODO: write your code below this line.
+
+def check_http(name, url, timeout):
+    """Send a GET to url and return a CheckResult. Never raises: a dead service is a normal answer."""
+    start = time.perf_counter()
+    try:
+        response = requests.get(url, timeout=timeout)
+        ok = response.status_code == 200
+        detail = f"HTTP {response.status_code}"
+    except requests.exceptions.Timeout:
+        ok, detail = False, "timeout"
+    except requests.exceptions.ConnectionError:
+        ok, detail = False, "connection refused"
+    except requests.exceptions.RequestException as error:
+        # Anything else requests can raise, e.g. a malformed URL.
+        ok, detail = False, f"error: {type(error).__name__}"
+    latency_ms = (time.perf_counter() - start) * 1000
+    return CheckResult(name=name, ok=ok, latency_ms=round(latency_ms, 1), detail=detail)
