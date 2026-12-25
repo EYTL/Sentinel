@@ -13,6 +13,14 @@ locals {
   region       = data.aws_region.current.region
   partition    = data.aws_partition.current.partition
   provider_url = "token.actions.githubusercontent.com"
+
+  # Repositories created after July 15, 2026 put the owner's and the repo's numeric ids in the token:
+  #   repo:EYTL@<owner id>/Sentinel@<repo id>:ref:refs/heads/main
+  # The ids never change, so someone who later takes over a freed-up name can't assume this role.
+  # https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims
+  owner_name = split("/", var.github_repo)[0]
+  repo_name  = split("/", var.github_repo)[1]
+  subject    = "repo:${local.owner_name}@${var.github_owner_id}/${local.repo_name}@${var.github_repo_id}:ref:refs/heads/${var.github_branch}"
 }
 
 # One GitHub OIDC provider per AWS account. If your account already has one (from another
@@ -49,7 +57,7 @@ resource "aws_iam_role" "deploy" {
         StringEquals = {
           "${local.provider_url}:aud" = "sts.amazonaws.com"
           # Exact match, no wildcard: only pushes to main (and runs started from main) qualify.
-          "${local.provider_url}:sub" = "repo:${var.github_repo}:ref:refs/heads/${var.github_branch}"
+          "${local.provider_url}:sub" = local.subject
         }
       }
     }]

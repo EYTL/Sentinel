@@ -8,6 +8,16 @@ variable "github_repo" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub id of the repository's owner. Part of the OIDC token's subject."
+  type        = string
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub id of the repository. Part of the OIDC token's subject."
+  type        = string
+}
+
 variable "github_branch" {
   description = "The only branch allowed to assume the role."
   type        = string

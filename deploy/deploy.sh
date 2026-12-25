@@ -57,7 +57,9 @@ start() {  # start <tag>
   log "starting version $1"
   # Explicit "|| return 1": inside an `if`, bash ignores set -e, so each step checks itself.
   write_env "$1" || return 1
-  compose pull --quiet || return 1
+  # Not fatal: ECR keeps only the newest images, so a rollback target may be gone from ECR but still
+  # on this box. `up` uses the local copy, and fails by itself if the image is nowhere at all.
+  compose pull --quiet || log "pull failed; using the image already on this box, if there is one"
   compose up -d --remove-orphans || return 1
 }
 

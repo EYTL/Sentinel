@@ -75,7 +75,9 @@ jobs:
               echo "$1:$SHA is already in ECR, reusing it"
               return
             fi
-            docker build -t "$REGISTRY/$1:$SHA" "$2"
+            # --provenance=false: push one manifest per image. With the attestation, one build can count
+            # as 3 images in ECR, and "keep the last 3" would delete the version we roll back to.
+            docker build --provenance=false -t "$REGISTRY/$1:$SHA" "$2"
             docker push "$REGISTRY/$1:$SHA"
           }
           push sentinel .
