@@ -56,5 +56,29 @@ jobs:
       - name: Smoke test (break it, watch Sentinel heal it)
         run: bash scripts/smoke_test.sh
 
-  # Room for later (Gate 6): a terraform job that runs `terraform fmt -check`
-  # and `terraform validate` once the infra/ folder exists.
+  # Gate 6: checks the Terraform in infra/ without touching AWS. `init -backend=false` skips the
+  # S3 state bucket, and validate only reads the code, so no AWS credentials are needed or used.
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - name: Format check (run `terraform fmt -recursive infra` to fix)
+        run: terraform fmt -check -recursive -diff infra
+
+      - name: Validate bootstrap and envs/dev
+        run: |
+          for dir in infra/bootstrap infra/envs/dev; do
+            echo "== $dir"
+            terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$dir" validate
+          done

@@ -249,6 +249,11 @@ incident durations, alerts, config parsing and the settings from environment var
 2. **Docker images and self-healing smoke test:** builds both images, then runs
    [`scripts/smoke_test.sh`](scripts/smoke_test.sh). It starts the stack, runs
    `docker stop demo-service`, and passes only if Sentinel brings it back and logs the incident.
+3. **Terraform fmt and validate:** checks the AWS code in [`infra/`](infra/README.md) with no AWS
+   credentials (`init -backend=false`), so nothing is created anywhere.
+
+A second workflow, [Deploy](.github/workflows/deploy.yml), ships `main` to EC2 after CI passes. It
+stays skipped until the AWS side exists and the `AWS_DEPLOY_ROLE_ARN` repository variable is set.
 
 You can run the smoke test yourself on Linux, macOS or Git Bash with `bash scripts/smoke_test.sh`.
 It takes under a minute and removes its containers when it's done.
@@ -273,7 +278,12 @@ Sentinel/
 │   ├── demo.gif         the demo at the top of this page
 │   └── DESIGN.md        design decisions and known limits, with proof
 ├── .github/workflows/
-│   └── ci.yml           lint, tests, image builds and the smoke test
+│   ├── ci.yml           lint, tests, image builds, the smoke test, terraform validate
+│   └── deploy.yml       main to EC2: OIDC, ECR, SSM, smoke test, rollback (off until AWS exists)
+├── infra/               Terraform for AWS: bootstrap (budget + state bucket), envs/dev, 5 modules
+├── deploy/
+│   ├── docker-compose.aws.yml  the two containers as they run on EC2 (ECR images, CloudWatch logs)
+│   └── deploy.sh        runs on the instance: deploy one version, check it, roll back if unhealthy
 ├── config.yaml          what to watch and how, with environment overrides
 ├── docker-compose.yml   Sentinel and the demo service with one command
 ├── Dockerfile           the Sentinel image: Python 3.11 plus the Docker CLI
@@ -308,8 +318,9 @@ service that a restart can't fix, and every known limit with the test that prove
 - [x] Heal: failure counter, restart with cooldown, incident log, alerts
 - [x] Prove: 36 tests, CI with lint, image builds and a self-healing smoke test
 - [x] Package: Docker image, Docker Compose, settings from the environment, heartbeat
-- [ ] **Deploy to AWS (next):** an EC2 instance built with Terraform, Sentinel's logs and heartbeat in
-      CloudWatch, an alarm when the heartbeat stops, and a clean `terraform destroy`
+- [ ] **Deploy to AWS (written, not applied yet):** an EC2 instance built with Terraform, Sentinel's
+      logs and heartbeat in CloudWatch, an alarm when the heartbeat stops, a deploy pipeline with
+      rollback, and a clean `terraform destroy`. See [infra/README.md](infra/README.md).
 - [ ] More check types: a TCP port, and "is this container running"
 - [ ] An alert when a restart itself fails or doesn't help, not only when a service goes down
 - [ ] Keep open incidents on disk, so an outage isn't lost if Sentinel restarts in the middle of it

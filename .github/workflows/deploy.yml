@@ -1,0 +1,129 @@
+# Deploy: ships main to the EC2 instance, only after CI passed on that exact commit.
+#
+#   1. Authenticate   GitHub's OIDC token -> short-lived AWS credentials (no stored keys)
+#   2. Push images    build both images, tag them with the commit SHA, push to ECR
+#   3. Deploy         SSM Run Command on the instance tagged app=sentinel runs deploy/deploy.sh
+#   4. Smoke test     a second SSM command checks both containers from the box itself
+#   5. Roll back      deploy.sh puts the previous SHA back if the new one isn't healthy
+#
+# SAFE TO MERGE BEFORE AWS EXISTS: every job is skipped (not failed) until the repository
+# variable AWS_DEPLOY_ROLE_ARN is set (Settings > Secrets and variables > Actions > Variables).
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button: redeploy main by hand
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask GitHub for the OIDC token that AWS trusts
+
+# One deploy at a time; a newer one waits instead of cancelling a deploy halfway.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  # workflow_run: the commit CI just tested. workflow_dispatch: the tip of main.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  deploy:
+    name: Build, push and deploy to EC2
+    # Runs only when: AWS is set up (the variable exists), AND either CI passed on a push to main,
+    # or someone pressed "Run workflow" on main. Anything else shows as skipped, never as failed.
+    if: >-
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Authenticate to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: sentinel-deploy-${{ github.run_id }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push both images, tagged with the commit SHA
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          # Tags are immutable in ECR, so a re-run (or a hand push on Floor 4) of the same commit
+          # reuses the image that is already there instead of failing on the push.
+          push() {  # push <repository> <build context>
+            if aws ecr describe-images --repository-name "$1" --image-ids imageTag="$SHA" >/dev/null 2>&1; then
+              echo "$1:$SHA is already in ECR, reusing it"
+              return
+            fi
+            docker build -t "$REGISTRY/$1:$SHA" "$2"
+            docker push "$REGISTRY/$1:$SHA"
+          }
+          push sentinel .
+          push demo-service ./demo_service
+
+      - name: Find the instance tagged app=sentinel
+        id: target
+        run: |
+          ids=$(aws ec2 describe-instances \
+            --filters "Name=tag:app,Values=sentinel" "Name=instance-state-name,Values=running" \
+            --query 'Reservations[].Instances[].InstanceId' --output text)
+          count=$(wc -w <<<"$ids")
+          if [ "$count" -ne 1 ]; then
+            echo "::error::Expected exactly 1 running instance tagged app=sentinel, found $count: $ids"
+            exit 1
+          fi
+          echo "instance_id=$ids" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy with SSM Run Command (deploy.sh rolls back on failure)
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          INSTANCE_ID: ${{ steps.target.outputs.instance_id }}
+        run: |
+          # The compose file and deploy script travel inside the command, so the box always runs
+          # the versions from this exact commit. No git, no SSH, no keys on the instance.
+          compose_b64=$(base64 -w0 deploy/docker-compose.aws.yml)
+          script_b64=$(base64 -w0 deploy/deploy.sh)
+          jq -n --arg c "$compose_b64" --arg s "$script_b64" \
+                --arg sha "$SHA" --arg reg "$REGISTRY" --arg region "$AWS_REGION" '{commands: [
+            "set -euo pipefail",
+            "mkdir -p /opt/sentinel/data",
+            "echo \($c) | base64 -d > /opt/sentinel/docker-compose.aws.yml",
+            "echo \($s) | base64 -d > /opt/sentinel/deploy.sh",
+            "chmod 700 /opt/sentinel/deploy.sh",
+            "/opt/sentinel/deploy.sh \($sha) \($reg) \($region)"
+          ]}' > params.json
+          bash .github/scripts/ssm_run.sh "$INSTANCE_ID" params.json "Sentinel deploy $SHA"
+
+      - name: Smoke test from the box
+        env:
+          INSTANCE_ID: ${{ steps.target.outputs.instance_id }}
+        run: |
+          jq -n --arg sha "$SHA" '{commands: [
+            "set -euo pipefail",
+            "test \"$(cat /opt/sentinel/current_sha)\" = \($sha)",
+            "curl -fsS --max-time 5 http://localhost:5000/health",
+            "test \"$(docker inspect -f {{.State.Running}} sentinel)\" = true",
+            "test \"$(docker inspect -f {{.Config.Image}} sentinel demo-service | grep -c \($sha))\" = 2",
+            "echo smoke test passed"
+          ]}' > smoke.json
+          bash .github/scripts/ssm_run.sh "$INSTANCE_ID" smoke.json "Sentinel smoke test $SHA"
