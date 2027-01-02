@@ -9,7 +9,7 @@ You are an E-Rank Engineer. Your Sentinel is asleep. Clear the gates to wake it.
 | Field | Value |
 |---|---|
 | Rank | Unranked |
-| Total XP | 0 / 1500 |
+| Total XP | 910 / 1500, plus 100 bonus |
 | Current streak | 0 days |
 | Best streak | 0 days |
 
@@ -31,39 +31,39 @@ You are an E-Rank Engineer. Your Sentinel is asleep. Clear the gates to wake it.
 **Clear reward: E-Rank**
 
 ## Gate 1: The Watcher (until Dec 4)
-- [ ] 60 XP: `check_http` handles a live URL and a dead one without crashing
-- [ ] 40 XP: `demo_service` answers /health and breaks on /break
-- [ ] 50 XP: `demo_service` runs in Docker
-- [ ] 50 XP: Sentinel loops over `config.yaml`
+- [x] 60 XP: `check_http` handles a live URL and a dead one without crashing
+- [x] 40 XP: `demo_service` answers /health and breaks on /break
+- [x] 50 XP: `demo_service` runs in Docker
+- [x] 50 XP: Sentinel loops over `config.yaml`
 - [ ] 40 XP: AWS Cloud Practitioner exam booked
 - [ ] 40 XP: 5 applications sent
-- [ ] **BOSS, 60 XP, "The Silent Failure":** break the service, and Sentinel reports DOWN with no help from you
+- [x] **BOSS, 60 XP, "The Silent Failure":** break the service, and Sentinel reports DOWN with no help from you
 
 **Clear reward: D-Rank. Skill unlocked: [Detection]**
 
 ## Gate 2: The Phoenix (until Dec 11)
-- [ ] 40 XP: failure counter climbs and resets
-- [ ] 60 XP: `restart_container` works
-- [ ] 60 XP: cooldown stops a restart loop
-- [ ] 60 XP: incident log records a real outage with its duration
-- [ ] 40 XP: alert on open and on close
+- [x] 40 XP: failure counter climbs and resets
+- [x] 60 XP: `restart_container` works
+- [x] 60 XP: cooldown stops a restart loop
+- [x] 60 XP: incident log records a real outage with its duration
+- [x] 40 XP: alert on open and on close
 - [ ] **BOSS, 100 XP, "Rise Again":** run `docker stop demo-service`, touch nothing, and record it coming back
 
 **Clear reward: C-Rank. Skill unlocked: [Self-Healing]**
 
 ## Gate 3: The Green Shield (until Dec 18)
-- [ ] 100 XP: 5 tests (20 XP each)
-- [ ] 80 XP: CI badge is green
+- [x] 100 XP: 5 tests (20 XP each)
+- [x] 80 XP: CI badge is green
 - [ ] **BOSS, 70 XP, "The Saboteur":** on a new branch, plant a bug, open a pull request, watch CI turn red, fix it, watch it turn green
 
 **Clear reward: B-Rank. Skill unlocked: [CI Guard]**
 
 ## Gate 4: The Showcase (until Dec 25)
-- [ ] 50 XP: README with a diagram and run steps
-- [ ] 60 XP: 30-second demo GIF
+- [x] 50 XP: README with a diagram and run steps
+- [x] 60 XP: 30-second demo GIF
 - [ ] 40 XP: Sentinel added to LinkedIn and your resume
 - [ ] **BOSS, 80 XP, "The Stranger":** in a fresh folder, clone your repo and get it running using ONLY the README
-- [ ] Hidden quest, +100 bonus XP: run Sentinel on EC2 for a day, then shut the instance down
+- [x] Hidden quest, +100 bonus XP: run Sentinel on EC2 for a day, then shut the instance down
 
 **Clear reward: A-Rank. Skill unlocked: [Deployment] (only if you cleared the hidden quest)**
 

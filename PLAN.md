@@ -8,29 +8,29 @@ Stuck for 30 minutes? Write the exact question in LOG.md, then look it up or ask
 - [x] Create a virtual environment in WSL and install `requirements.txt`. Proof: `pytest` runs.
 
 ## Phase 1: it checks (Nov 28 - Dec 4)
-- [ ] `check_http` reports up or down plus latency. Proof: good URL and dead URL both reported correctly.
-- [ ] `demo_service` runs with /health and /break. Proof: you can break it from a browser.
-- [ ] `demo_service` runs in Docker. Proof: `docker ps` shows it; `curl localhost:5000/health` answers.
-- [ ] Loop over the services in `config.yaml`. Proof: terminal output with timestamps.
+- [x] `check_http` reports up or down plus latency. Proof: good URL and dead URL both reported correctly.
+- [x] `demo_service` runs with /health and /break. Proof: you can break it from a browser.
+- [x] `demo_service` runs in Docker. Proof: `docker ps` shows it; `curl localhost:5000/health` answers.
+- [x] Loop over the services in `config.yaml`. Proof: terminal output with timestamps.
 - [ ] Book the AWS Cloud Practitioner exam. Send 5 job applications.
 
 ## Phase 2: it heals (Dec 5-11)
-- [ ] Count consecutive failures per service. Proof: break the service, watch the counter rise.
-- [ ] `restart_container` works. Proof: recording of break, detect, restart.
-- [ ] Cooldown stops restart loops. Proof: a service that cannot recover is not restarted every second.
-- [ ] Incident log with start, end and duration. Proof: a log showing one real incident.
-- [ ] Alert when an incident opens and closes. Proof: a message or log line.
+- [x] Count consecutive failures per service. Proof: break the service, watch the counter rise.
+- [x] `restart_container` works. Proof: recording of break, detect, restart.
+- [x] Cooldown stops restart loops. Proof: a service that cannot recover is not restarted every second.
+- [x] Incident log with start, end and duration. Proof: a log showing one real incident.
+- [x] Alert when an incident opens and closes. Proof: a message or log line.
 
 ## Phase 3: quality (Dec 12-18)
-- [ ] 5 tests (failure counter, cooldown, incident duration, config parse, one faked check).
-- [ ] CI workflow (`.github/workflows/ci.yml`). Proof: green badge in the README.
+- [x] 5 tests (failure counter, cooldown, incident duration, config parse, one faked check).
+- [x] CI workflow (`.github/workflows/ci.yml`). Proof: green badge in the README.
 - [ ] Update the internship end date on LinkedIn.
 
 ## Phase 4: ship (Dec 19-25)
-- [ ] README complete with diagram and how to run.
-- [ ] 30-second demo GIF (break, detect, restart, recover).
+- [x] README complete with diagram and how to run.
+- [x] 30-second demo GIF (break, detect, restart, recover).
 - [ ] Add Sentinel to LinkedIn and the resume.
-- [ ] Stretch: run it on EC2 for a day.
+- [x] Stretch: run it on EC2 for a day.
 
 ## Phase 5: land it (Dec 26 - Jan 2)
 - [ ] Take the Cloud Practitioner exam.
