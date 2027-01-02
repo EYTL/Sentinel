@@ -4,8 +4,8 @@ Terraform for one free-tier micro EC2 instance in Mumbai (`ap-south-1`) that run
 with Docker Compose. GitHub deploys to it through a short-lived IAM role (OIDC) and SSM Run Command:
 no SSH port, no SSH key, no AWS access keys stored anywhere.
 
-**Nothing here has been applied.** Every command below runs from your laptop, with your AWS
-credentials, when you decide to. CI only runs `terraform fmt -check` and `terraform validate`,
+**All six floors were applied on 1 January 2027.** `terraform apply` is never automatic: you run it from
+your laptop, with your AWS credentials, when you decide to. CI only runs `terraform fmt -check` and `terraform validate`,
 which need no AWS access at all.
 
 ```

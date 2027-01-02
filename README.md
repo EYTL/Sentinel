@@ -25,7 +25,7 @@ outage as an incident with its duration, and sends an alert. Then it watches the
 
 ```mermaid
 flowchart LR
-    subgraph host["Your machine (an EC2 instance later)"]
+    subgraph host["Your machine (or an EC2 instance)"]
         subgraph net["Docker Compose network"]
             S["sentinel container<br/>python -m sentinel.main"]
             D["demo-service container<br/>Flask app on port 5000"]
@@ -170,6 +170,15 @@ docker compose logs sentinel     # "Sentinel stopped." and then a fresh "Sentine
 `docker stop sentinel` and `docker kill sentinel` don't show this, because Docker treats them as a
 deliberate stop and leaves the container stopped.
 
+### The same demo on AWS
+
+![Sentinel healing the demo service on EC2](docs/demo-aws.gif)
+
+<sub>Output from a real run on EC2 on 2 January 2027, replayed at 2.5x speed.</sub>
+
+The demo service answered again 23 seconds after `/break`. Sentinel's log says 31 seconds because it
+checks every 10 seconds, and counts from its first failed check to its next good one.
+
 ### Clean up
 
 ```bash
@@ -231,6 +240,20 @@ On Windows, if `python` isn't found, try `py` instead. Incidents and alerts are 
 `incidents.log` and `alerts.log` in the repo folder, once the first one happens. When you're done:
 `docker rm -f demo-service`.
 
+## Running on AWS
+
+Sentinel ran on one `t3.micro` EC2 instance in Mumbai (`ap-south-1`), built with the Terraform in
+[`infra/`](infra/README.md). Measured over its first day, 1 to 2 January 2027:
+
+| What | Result |
+|---|---|
+| Heartbeat in CloudWatch | 25.4 hours, present in all 305 five-minute windows |
+| Incidents | 2, both planned breaks, both healed by Sentinel |
+| Alerts | Tested once the alarms were on: one email when the incident opened, one when the alarm cleared |
+| Deploys | A merge to `main` that passes CI deploys itself, with no stored AWS keys (OIDC) |
+
+It is a demo, so the instance isn't always on, and only one IP address is allowed to open it.
+
 ## Tests and CI
 
 ```bash
@@ -253,7 +276,7 @@ incident durations, alerts, config parsing and the settings from environment var
    credentials (`init -backend=false`), so nothing is created anywhere.
 
 A second workflow, [Deploy](.github/workflows/deploy.yml), ships `main` to EC2 after CI passes. It
-stays skipped until the AWS side exists and the `AWS_DEPLOY_ROLE_ARN` repository variable is set.
+is skipped unless the `AWS_DEPLOY_ROLE_ARN` repository variable is set, as in a fresh fork.
 
 You can run the smoke test yourself on Linux, macOS or Git Bash with `bash scripts/smoke_test.sh`.
 It takes under a minute and removes its containers when it's done.
@@ -276,10 +299,11 @@ Sentinel/
 │   └── smoke_test.sh    the self-healing test that CI runs
 ├── docs/
 │   ├── demo.gif         the demo at the top of this page
+│   ├── demo-aws.gif     the same demo on EC2
 │   └── DESIGN.md        design decisions and known limits, with proof
 ├── .github/workflows/
 │   ├── ci.yml           lint, tests, image builds, the smoke test, terraform validate
-│   └── deploy.yml       main to EC2: OIDC, ECR, SSM, smoke test, rollback (off until AWS exists)
+│   └── deploy.yml       main to EC2: OIDC, ECR, SSM, smoke test, rollback
 ├── infra/               Terraform for AWS: bootstrap (budget + state bucket), envs/dev, 5 modules
 ├── deploy/
 │   ├── docker-compose.aws.yml  the two containers as they run on EC2 (ECR images, CloudWatch logs)
@@ -318,9 +342,10 @@ service that a restart can't fix, and every known limit with the test that prove
 - [x] Heal: failure counter, restart with cooldown, incident log, alerts
 - [x] Prove: 36 tests, CI with lint, image builds and a self-healing smoke test
 - [x] Package: Docker image, Docker Compose, settings from the environment, heartbeat
-- [ ] **Deploy to AWS (written, not applied yet):** an EC2 instance built with Terraform, Sentinel's
-      logs and heartbeat in CloudWatch, an alarm when the heartbeat stops, a deploy pipeline with
-      rollback, and a clean `terraform destroy`. See [infra/README.md](infra/README.md).
+- [x] Deploy to AWS: an EC2 instance built with Terraform, Sentinel's logs and heartbeat in
+      CloudWatch, an alarm when the heartbeat stops, and a deploy pipeline with rollback. See
+      [infra/README.md](infra/README.md).
+- [ ] Prove the teardown: a clean `terraform destroy`, then build it all again
 - [ ] More check types: a TCP port, and "is this container running"
 - [ ] An alert when a restart itself fails or doesn't help, not only when a service goes down
 - [ ] Keep open incidents on disk, so an outage isn't lost if Sentinel restarts in the middle of it
